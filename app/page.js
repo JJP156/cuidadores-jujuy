@@ -23,30 +23,43 @@ export default function BuscadorCuidadores() {
     cargarCuidadores();
   }, []);
 
-  // Verifica si el usuario escribió algo en al menos uno de los 4 cuadros
-  const hayBusqueda =
-    busqueda.trim() !== '' ||
-    calle.trim() !== '' ||
-    barrio.trim() !== '' ||
-    localidad.trim() !== '';
+  // Limpia espacios y puntos para contar caracteres reales
+  const tPersona = busqueda.toLowerCase().replace(/\./g, '').trim();
+  const tCalle = calle.toLowerCase().trim();
+  const tBarrio = barrio.toLowerCase().trim();
+  const tLocalidad = localidad.toLowerCase().trim();
 
-  // Filtra solo cuando hay texto ingresado
-  const resultados = !hayBusqueda
+  // Activa la búsqueda solo si alguno de los campos tiene al menos 5 letras/números
+  const hayBusquedaValida =
+    tPersona.length >= 5 ||
+    tCalle.length >= 5 ||
+    tBarrio.length >= 5 ||
+    tLocalidad.length >= 5;
+
+  // Verifica que las primeras letras coincidan con el inicio de alguna palabra del texto
+  function empiezaCon(textoCompleto, filtro) {
+    if (filtro.length < 5) return true;
+    const palabras = textoCompleto.toLowerCase().split(/[\s,.-]+/);
+    return (
+      textoCompleto.toLowerCase().startsWith(filtro) ||
+      palabras.some((p) => p.startsWith(filtro))
+    );
+  }
+
+  const resultados = !hayBusquedaValida
     ? []
     : cuidadores.filter((c) => {
-        const texto = busqueda.toLowerCase().replace(/\./g, '').trim();
         const dniLimpio = c.dni.replace(/\./g, '');
-        const dir = c.direccion.toLowerCase();
 
         const coincidePersona =
-          texto === '' ||
-          c.nombre.toLowerCase().includes(texto) ||
-          c.apellido.toLowerCase().includes(texto) ||
-          dniLimpio.includes(texto);
+          tPersona.length < 5 ||
+          empiezaCon(c.apellido, tPersona) ||
+          empiezaCon(c.nombre, tPersona) ||
+          dniLimpio.startsWith(tPersona);
 
-        const coincideCalle = dir.includes(calle.toLowerCase().trim());
-        const coincideBarrio = dir.includes(barrio.toLowerCase().trim());
-        const coincideLocalidad = dir.includes(localidad.toLowerCase().trim());
+        const coincideCalle = empiezaCon(c.direccion, tCalle);
+        const coincideBarrio = empiezaCon(c.direccion, tBarrio);
+        const coincideLocalidad = empiezaCon(c.direccion, tLocalidad);
 
         return coincidePersona && coincideCalle && coincideBarrio && coincideLocalidad;
       });
@@ -64,7 +77,7 @@ export default function BuscadorCuidadores() {
       <div className="mb-4">
         <input
           type="text"
-          placeholder="Buscar por Nombre, Apellido o DNI..."
+          placeholder="Buscar por Apellido, Nombre o DNI (mín. 5 caracteres)..."
           className="border p-3 rounded w-full"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
@@ -75,21 +88,21 @@ export default function BuscadorCuidadores() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <input
           type="text"
-          placeholder="Buscar por Calle..."
+          placeholder="Calle (mín. 5 letras)..."
           className="border p-3 rounded w-full"
           value={calle}
           onChange={(e) => setCalle(e.target.value)}
         />
         <input
           type="text"
-          placeholder="Buscar por Barrio..."
+          placeholder="Barrio (mín. 5 letras)..."
           className="border p-3 rounded w-full"
           value={barrio}
           onChange={(e) => setBarrio(e.target.value)}
         />
         <input
           type="text"
-          placeholder="Buscar por Localidad..."
+          placeholder="Localidad (mín. 5 letras)..."
           className="border p-3 rounded w-full"
           value={localidad}
           onChange={(e) => setLocalidad(e.target.value)}
@@ -98,9 +111,9 @@ export default function BuscadorCuidadores() {
 
       {/* Resultados */}
       <div className="grid gap-4">
-        {!hayBusqueda ? (
+        {!hayBusquedaValida ? (
           <p className="text-gray-500 text-center py-8">
-            Escribí un nombre, apellido, DNI, calle, barrio o localidad para ver cuidadores.
+            Escribí al menos 5 letras o números en cualquiera de los campos para buscar.
           </p>
         ) : resultados.length > 0 ? (
           resultados.map((c) => (

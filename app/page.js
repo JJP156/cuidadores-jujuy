@@ -3,149 +3,229 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import Link from 'next/link';
 
-export default function BuscadorCuidadores() {
-  const [cuidadores, setCuidadores] = useState([]);
-  const [busqueda, setBusqueda] = useState('');
-  const [calle, setCalle] = useState('');
-  const [barrio, setBarrio] = useState('');
-  const [localidad, setLocalidad] = useState('');
+export default function PanelAdmin() {
+  const [session, setSession] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
-  async function cargarCuidadores() {
-    const { data } = await supabase
-      .from('cuidadores')
-      .select('*')
-      .order('apellido', { ascending: true });
-    if (data) setCuidadores(data);
-  }
+  // Campos separados para cargar el cuidador
+  const [form, setForm] = useState({
+    nombre: '',
+    apellido: '',
+    dni: '',
+    profesion: '',
+    calle: '',
+    numero: '',
+    barrio: '',
+    localidad: ''
+  });
+  const [mensaje, setMensaje] = useState('');
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    cargarCuidadores();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+    });
   }, []);
 
-  // Limpia espacios y puntos para contar caracteres reales
-  const tPersona = busqueda.toLowerCase().replace(/\./g, '').trim();
-  const tCalle = calle.toLowerCase().trim();
-  const tBarrio = barrio.toLowerCase().trim();
-  const tLocalidad = localidad.toLowerCase().trim();
+  async function iniciarSesion(e) {
+    e.preventDefault();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) alert('Error de acceso: ' + error.message);
+    else setSession(data.session);
+  }
 
-  // Activa la búsqueda solo si alguno de los campos tiene al menos 5 letras/números
-  const hayBusquedaValida =
-    tPersona.length >= 5 ||
-    tCalle.length >= 5 ||
-    tBarrio.length >= 5 ||
-    tLocalidad.length >= 5;
+  async function guardarCuidador(e) {
+    e.preventDefault();
+    setMensaje('Geocodificando dirección y guardando...');
 
-  // Verifica que las primeras letras coincidan con el inicio de alguna palabra del texto
-  function empiezaCon(textoCompleto, filtro) {
-    if (filtro.length < 5) return true;
-    const palabras = textoCompleto.toLowerCase().split(/[\s,.-]+/);
+    // Arma la dirección completa combinando los 4 campos separados
+    const partes = [
+      `${form.calle.trim()} ${form.numero.trim()}`.trim(),
+      form.barrio.trim() ? `Barrio ${form.barrio.trim()}` : '',
+      form.localidad.trim()
+    ].filter(Boolean);
+
+    const direccionCompleta = partes.join(', ');
+
+    // Busca coordenadas con OpenStreetMap usando calle, número y localidad
+    let lat = null, lon = null;
+    try {
+      const consultaGeo = `${form.calle} ${form.numero}, ${form.localidad}, Jujuy, Argentina`;
+      const res = await fetch(
+        `https://openstreetmap.org{encodeURIComponent(consultaGeo)}`
+      );
+      const geo = await res.json();
+      if (geo && geo[0]) {
+        lat = parseFloat(geo[0].lat);
+        lon = parseFloat(geo[0].lon);
+      }
+    } catch (err) {
+      console.error('No se pudo geolocalizar, se guardará solo texto.');
+    }
+
+    const { error } = await supabase.from('cuidadores').insert([
+      {
+        nombre: form.nombre.trim(),
+        apellido: form.apellido.trim(),
+        dni: form.dni.trim(),
+        profesion: form.profesion.trim(),
+        direccion: direccionCompleta,
+        latitud: lat,
+        longitud: lon
+      }
+    ]);
+
+    if (error) {
+      setMensaje('Error al guardar: ' + error.message);
+    } else {
+      setMensaje('✅ Cuidador registrado correctamente.');
+      setForm({
+        nombre: '',
+        apellido: '',
+        dni: '',
+        profesion: '',
+        calle: '',
+        numero: '',
+        barrio: '',
+        localidad: ''
+      });
+    }
+  }
+
+  if (!session) {
     return (
-      textoCompleto.toLowerCase().startsWith(filtro) ||
-      palabras.some((p) => p.startsWith(filtro))
+      <div className="max-w-md mx-auto mt-20 p-6 border rounded">
+        <div className="flex justify-between items-center mb-4">
+          <h1 className="text-xl font-bold">Ingreso Administrador</h1>
+          <Link href="/" className="text-sm text-blue-600 underline">
+            Volver al Buscador
+          </Link>
+        </div>
+        <form onSubmit={iniciarSesion} className="space-y-4">
+          <input
+            type="email"
+            placeholder="Correo electrónico"
+            className="border p-2 w-full rounded"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Contraseña"
+            className="border p-2 w-full rounded"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button type="submit" className="bg-black text-white w-full py-2 rounded">
+            Entrar
+          </button>
+        </form>
+      </div>
     );
   }
 
-  const resultados = !hayBusquedaValida
-    ? []
-    : cuidadores.filter((c) => {
-        const dniLimpio = c.dni.replace(/\./g, '');
-
-        const coincidePersona =
-          tPersona.length < 5 ||
-          empiezaCon(c.apellido, tPersona) ||
-          empiezaCon(c.nombre, tPersona) ||
-          dniLimpio.startsWith(tPersona);
-
-        const coincideCalle = empiezaCon(c.direccion, tCalle);
-        const coincideBarrio = empiezaCon(c.direccion, tBarrio);
-        const coincideLocalidad = empiezaCon(c.direccion, tLocalidad);
-
-        return coincidePersona && coincideCalle && coincideBarrio && coincideLocalidad;
-      });
-
   return (
-    <main className="max-w-4xl mx-auto p-6">
+    <div className="max-w-xl mx-auto p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">Buscador de Cuidadores Domiciliarios</h1>
-        <Link href="/admin" className="text-sm bg-gray-800 text-white px-4 py-2 rounded">
-          Acceso Admin
-        </Link>
+        <h1 className="text-2xl font-bold">Cargar Nuevo Cuidador</h1>
+        <div className="flex gap-4 items-center">
+          <Link href="/" className="text-sm text-blue-600 underline">
+            Ver Buscador
+          </Link>
+          <button
+            onClick={() => supabase.auth.signOut().then(() => setSession(null))}
+            className="text-sm text-red-600 underline"
+          >
+            Cerrar sesión
+          </button>
+        </div>
       </div>
 
-      {/* Cuadro de búsqueda personal */}
-      <div className="mb-4">
-        <input
-          type="text"
-          placeholder="Buscar por Apellido, Nombre o DNI (mín. 5 caracteres)..."
-          className="border p-3 rounded w-full"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
-      </div>
+      <form onSubmit={guardarCuidador} className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input
+            type="text"
+            placeholder="Nombre"
+            className="border p-3 w-full rounded"
+            value={form.nombre}
+            onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+            required
+          />
+          <input
+            type="text"
+            placeholder="Apellido"
+            className="border p-3 w-full rounded"
+            value={form.apellido}
+            onChange={(e) => setForm({ ...form, apellido: e.target.value })}
+            required
+          />
+        </div>
 
-      {/* Cuadros separados de ubicación */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <input
-          type="text"
-          placeholder="Calle (mín. 5 letras)..."
-          className="border p-3 rounded w-full"
-          value={calle}
-          onChange={(e) => setCalle(e.target.value)}
-        />
-        <input
-          type="text"
-          placeholder="Barrio (mín. 5 letras)..."
-          className="border p-3 rounded w-full"
-          value={barrio}
-          onChange={(e) => setBarrio(e.target.value)}
-        />
-        <input
-          type="text"
-          placeholder="Localidad (mín. 5 letras)..."
-          className="border p-3 rounded w-full"
-          value={localidad}
-          onChange={(e) => setLocalidad(e.target.value)}
-        />
-      </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input
+            type="text"
+            placeholder="DNI (ej: 35.123.456)"
+            className="border p-3 w-full rounded"
+            value={form.dni}
+            onChange={(e) => setForm({ ...form, dni: e.target.value })}
+            required
+          />
+          <input
+            type="text"
+            placeholder="Profesión / Especialidad"
+            className="border p-3 w-full rounded"
+            value={form.profesion}
+            onChange={(e) => setForm({ ...form, profesion: e.target.value })}
+            required
+          />
+        </div>
 
-      {/* Resultados */}
-      <div className="grid gap-4">
-        {!hayBusquedaValida ? (
-          <p className="text-gray-500 text-center py-8">
-            Escribí al menos 5 letras o números en cualquiera de los campos para buscar.
-          </p>
-        ) : resultados.length > 0 ? (
-          resultados.map((c) => (
-            <div
-              key={c.id}
-              className="border p-4 rounded shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
-            >
-              <div>
-                <h2 className="font-bold text-lg">
-                  {c.apellido}, {c.nombre}
-                </h2>
-                <p className="text-sm text-gray-600">
-                  DNI: {c.dni} • Profesión: {c.profesion}
-                </p>
-                <p className="text-sm mt-1">📍 {c.direccion}</p>
-              </div>
-              <a
-                href={`https://google.com{encodeURIComponent(c.direccion)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-blue-600 text-white px-4 py-2 rounded text-sm whitespace-nowrap"
-              >
-                Ver en Mapa
-              </a>
-            </div>
-          ))
-        ) : (
-          <p className="text-gray-500 text-center py-8">
-            No se encontraron cuidadores con esos criterios.
-          </p>
-        )}
-      </div>
-    </main>
+        {/* Dirección separada en 4 campos */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <input
+            type="text"
+            placeholder="Calle"
+            className="border p-3 w-full rounded md:col-span-2"
+            value={form.calle}
+            onChange={(e) => setForm({ ...form, calle: e.target.value })}
+            required
+          />
+          <input
+            type="text"
+            placeholder="Número (o S/N)"
+            className="border p-3 w-full rounded"
+            value={form.numero}
+            onChange={(e) => setForm({ ...form, numero: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <input
+            type="text"
+            placeholder="Barrio"
+            className="border p-3 w-full rounded"
+            value={form.barrio}
+            onChange={(e) => setForm({ ...form, barrio: e.target.value })}
+            required
+          />
+          <input
+            type="text"
+            placeholder="Localidad (ej: San Salvador de Jujuy)"
+            className="border p-3 w-full rounded"
+            value={form.localidad}
+            onChange={(e) => setForm({ ...form, localidad: e.target.value })}
+            required
+          />
+        </div>
+
+        <button type="submit" className="bg-green-600 text-white w-full py-3 rounded font-semibold">
+          Guardar Cuidador
+        </button>
+      </form>
+      {mensaje && <p className="mt-4 font-medium text-center">{mensaje}</p>}
+    </div>
   );
 }

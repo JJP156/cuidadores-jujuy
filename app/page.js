@@ -43,6 +43,13 @@ export default function BuscadorCuidadores() {
     );
   }
 
+  function obtenerUrlMapa(direccion) {
+    const url = new URL('https://google.com');
+    url.searchParams.set('api', '1');
+    url.searchParams.set('query', direccion);
+    return url.toString();
+  }
+
   const resultados = !hayBusquedaValida
     ? []
     : cuidadores.filter((c) => {
@@ -128,7 +135,7 @@ export default function BuscadorCuidadores() {
                 <p className="text-sm mt-1">📍 {c.direccion}</p>
               </div>
               <a
-                href={`https://google.com{encodeURIComponent(c.direccion)}`}
+                href={obtenerUrlMapa(c.direccion)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-blue-600 text-white px-4 py-2 rounded text-sm whitespace-nowrap"

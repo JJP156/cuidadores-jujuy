@@ -43,10 +43,10 @@ export default function BuscadorCuidadores() {
     );
   }
 
-  function obtenerUrlMapa(direccion) {
-    const url = new URL('https://google.com');
+    function obtenerUrlMapa(direccion) {
+    const url = new URL('/maps/search/', 'https://google.com');
     url.searchParams.set('api', '1');
-    url.searchParams.set('query', direccion);
+    url.searchParams.set('query', `${direccion}, Jujuy, Argentina`);
     return url.toString();
   }
 

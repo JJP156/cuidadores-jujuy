@@ -43,10 +43,16 @@ export default function BuscadorCuidadores() {
     );
   }
 
-    function obtenerUrlMapa(direccion) {
-    const url = new URL('/maps/search/', 'https://google.com');
-    url.searchParams.set('api', '1');
-    url.searchParams.set('query', `${direccion}, Jujuy, Argentina`);
+  // Genera el mapa incrustado usando coordenadas si existen, o la dirección en Jujuy
+  function obtenerMapaIncrustado(cuidador) {
+    const url = new URL('/maps', 'https://google.com');
+    const consulta =
+      cuidador.latitud && cuidador.longitud
+        ? `${cuidador.latitud},${cuidador.longitud}`
+        : `${cuidador.direccion}, Jujuy, Argentina`;
+    url.searchParams.set('q', consulta);
+    url.searchParams.set('z', '16');
+    url.searchParams.set('output', 'embed');
     return url.toString();
   }
 
@@ -69,7 +75,7 @@ export default function BuscadorCuidadores() {
       });
 
   return (
-    <main className="max-w-4xl mx-auto p-6">
+    <main className="max-w-5xl mx-auto p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Buscador de Cuidadores Domiciliarios</h1>
         <Link href="/admin" className="text-sm bg-gray-800 text-white px-4 py-2 rounded">
@@ -113,7 +119,7 @@ export default function BuscadorCuidadores() {
         />
       </div>
 
-      {/* Resultados */}
+      {/* Resultados con mapa incrustado a la derecha */}
       <div className="grid gap-4">
         {!hayBusquedaValida ? (
           <p className="text-gray-500 text-center py-8">
@@ -123,9 +129,9 @@ export default function BuscadorCuidadores() {
           resultados.map((c) => (
             <div
               key={c.id}
-              className="border p-4 rounded shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+              className="border p-4 rounded shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4"
             >
-              <div>
+              <div className="flex-1">
                 <h2 className="font-bold text-lg">
                   {c.apellido}, {c.nombre}
                 </h2>
@@ -134,14 +140,17 @@ export default function BuscadorCuidadores() {
                 </p>
                 <p className="text-sm mt-1">📍 {c.direccion}</p>
               </div>
-              <a
-                href={obtenerUrlMapa(c.direccion)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="bg-blue-600 text-white px-4 py-2 rounded text-sm whitespace-nowrap"
-              >
-                Ver en Mapa
-              </a>
+
+              {/* Cuadro pequeño de mapa al lado de los datos */}
+              <div className="w-full md:w-72 h-44 rounded overflow-hidden border shrink-0">
+                <iframe
+                  title={`Mapa de ${c.nombre} ${c.apellido}`}
+                  src={obtenerMapaIncrustado(c)}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
             </div>
           ))
         ) : (

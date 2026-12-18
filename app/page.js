@@ -28,7 +28,6 @@ export default function BuscadorCuidadores() {
   const tBarrio = barrio.toLowerCase().replace(/^barrio\s+/i, '').trim();
   const tLocalidad = localidad.toLowerCase().trim();
 
-  // Activa la búsqueda con 5 caracteres en persona/calle/localidad, o desde 3 letras en barrio (ej: "Centro", "Cuyaya")
   const hayBusquedaValida =
     tPersona.length >= 5 ||
     tCalle.length >= 5 ||
@@ -42,7 +41,6 @@ export default function BuscadorCuidadores() {
     return texto.startsWith(filtro) || palabras.some((p) => p.startsWith(filtro));
   }
 
-  // Busca específicamente dentro de la parte del Barrio para listar a todos los del mismo barrio
   function coincideMismoBarrio(direccion, filtroBarrio) {
     if (filtroBarrio.length < 3) return true;
     const dir = direccion.toLowerCase();
@@ -96,7 +94,7 @@ export default function BuscadorCuidadores() {
         </Link>
       </div>
 
-      {/* Cuadro de búsqueda personal con etiqueta fija arriba */}
+      {/* Cuadro de búsqueda personal */}
       <div className="mb-4">
         <label className="block text-sm font-semibold text-gray-700 mb-1">
           Apellido, Nombre o DNI
@@ -110,7 +108,7 @@ export default function BuscadorCuidadores() {
         />
       </div>
 
-      {/* Cuadros separados de ubicación con etiquetas fijas arriba */}
+      {/* Cuadros separados de ubicación */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -152,7 +150,7 @@ export default function BuscadorCuidadores() {
         </div>
       </div>
 
-      {/* Resultados con mapa incrustado a la derecha */}
+      {/* Resultados con foto y mapa incrustado */}
       <div className="grid gap-4">
         {!hayBusquedaValida ? (
           <p className="text-gray-500 text-center py-8">
@@ -170,14 +168,29 @@ export default function BuscadorCuidadores() {
                 key={c.id}
                 className="border p-4 rounded shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4"
               >
-                <div className="flex-1">
-                  <h2 className="font-bold text-lg">
-                    {c.apellido}, {c.nombre}
-                  </h2>
-                  <p className="text-sm text-gray-600">
-                    DNI: {c.dni} • Profesión: {c.profesion}
-                  </p>
-                  <p className="text-sm mt-1">📍 {c.direccion}</p>
+                <div className="flex items-center gap-4 flex-1">
+                  {c.foto_url ? (
+                    <img
+                      src={c.foto_url}
+                      alt={`${c.nombre} ${c.apellido}`}
+                      className="w-20 h-20 rounded-full object-cover border shrink-0"
+                    />
+                  ) : (
+                    <div className="w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-bold text-xl shrink-0">
+                      {c.nombre?.charAt(0)}
+                      {c.apellido?.charAt(0)}
+                    </div>
+                  )}
+
+                  <div>
+                    <h2 className="font-bold text-lg">
+                      {c.apellido}, {c.nombre}
+                    </h2>
+                    <p className="text-sm text-gray-600">
+                      DNI: {c.dni} • Profesión: {c.profesion}
+                    </p>
+                    <p className="text-sm mt-1">📍 {c.direccion}</p>
+                  </div>
                 </div>
 
                 <div className="w-full md:w-72 h-44 rounded overflow-hidden border shrink-0">

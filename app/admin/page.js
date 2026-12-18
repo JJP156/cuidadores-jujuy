@@ -20,23 +20,12 @@ export default function PanelAdmin() {
   });
   const [fotoFile, setFotoFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
-  const [tieneCamara, setTieneCamara] = useState(false);
   const [mensaje, setMensaje] = useState('');
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
     });
-
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
-      navigator.mediaDevices
-        .enumerateDevices()
-        .then((devices) => {
-          const hayCamara = devices.some((d) => d.kind === 'videoinput');
-          setTieneCamara(hayCamara);
-        })
-        .catch(() => setTieneCamara(false));
-    }
   }, []);
 
   function manejarFoto(e) {
@@ -277,36 +266,41 @@ export default function PanelAdmin() {
           </div>
         </div>
 
-        {tieneCamara && (
-          <div className="border p-4 rounded bg-gray-50">
-            <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Foto del Cuidador (Cámara)
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={manejarFoto}
-              className="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700"
-            />
-            {previewUrl && (
-              <div className="mt-3 flex items-center gap-4">
-                <img src={previewUrl} alt="Vista previa" className="w-20 h-20 object-cover rounded-full border" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFotoFile(null);
+        {/* Opción siempre visible para sacar foto con cámara o subir imagen */}
+        <div className="border p-4 rounded bg-gray-50">
+          <label className="block text-sm font-semibold text-gray-700 mb-2">
+            Foto del Cuidador (Cámara o Galería)
+          </label>
+          <input
+            type="file"
+            accept="image/*"
+            capture="user"
+            onChange={manejarFoto}
+            className="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:bg-blue-600 file:text-white hover:file:bg-blue-700"
+          />
+          {previewUrl && (
+            <div className="mt-3 flex items-center gap-4">
+              <img
+                src={previewUrl}
+                alt="Vista previa"
+                className="w-20 h-20 object-cover rounded-full border"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setFotoFile(null);
+                  setPreviewUrl('');
+                }}
+                className="text-xs text-red-600 underline"
+              >
+                Quitar foto
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button type="submit" className="bg-green-600 text-white w-full py-3 rounded font-semibold">
 Usa el código con precaución.
-setPreviewUrl('');
-}}
-className="text-xs text-red-600 underline"
->
-Quitar foto
-
-
-)}
-
-)}
 Guardar Cuidador
 
 
@@ -318,7 +312,7 @@ Guardar Cuidador
 ---
 
 ### 2. Código completo para `app/page.js`
-Abrí **`app/page.js`**, seleccioná todo (**Ctrl + A**), borralo (**Supr**) y pegá este bloque completo (con los corchetes `[]` y las iniciales `charAt(0)` corregidas):
+Abrí **`app/page.js`**, seleccioná todo (**Ctrl + A**), borralo (**Supr**) y pegá este bloque completo (con la foto al lado de los datos y el mapa a la derecha):
 
 ```jsx
 'use client';

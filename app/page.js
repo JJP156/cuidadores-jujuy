@@ -9,6 +9,7 @@ export default function BuscadorCuidadores() {
   const [calle, setCalle] = useState('');
   const [barrio, setBarrio] = useState('');
   const [localidad, setLocalidad] = useState('');
+  const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   async function cargarCuidadores() {
     const { data } = await supabase
@@ -150,7 +151,7 @@ export default function BuscadorCuidadores() {
         </div>
       </div>
 
-      {/* Resultados con foto y mapa incrustado */}
+      {/* Resultados con foto ampliable y mapa incrustado */}
       <div className="grid gap-4">
         {!hayBusquedaValida ? (
           <p className="text-gray-500 text-center py-8">
@@ -170,11 +171,23 @@ export default function BuscadorCuidadores() {
               >
                 <div className="flex items-center gap-4 flex-1">
                   {c.foto_url ? (
-                    <img
-                      src={c.foto_url}
-                      alt={`${c.nombre} ${c.apellido}`}
-                      className="w-20 h-20 rounded-full object-cover border shrink-0"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFotoAmpliada({
+                          url: c.foto_url,
+                          nombre: `${c.apellido}, ${c.nombre}`
+                        })
+                      }
+                      title="Hacé clic para ampliar la foto"
+                      className="shrink-0 group relative cursor-zoom-in"
+                    >
+                      <img
+                        src={c.foto_url}
+                        alt={`${c.nombre} ${c.apellido}`}
+                        className="w-20 h-20 rounded-full object-cover border transition-transform group-hover:scale-105"
+                      />
+                    </button>
                   ) : (
                     <div className="w-20 h-20 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-bold text-xl shrink-0">
                       {c.nombre?.charAt(0)}
@@ -211,6 +224,35 @@ export default function BuscadorCuidadores() {
           </p>
         )}
       </div>
+
+      {/* Ventana emergente (Modal) para ver la foto ampliada */}
+      {fotoAmpliada && (
+        <div
+          onClick={() => setFotoAmpliada(null)}
+          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-lg p-3 max-w-lg w-full shadow-2xl"
+          >
+            <div className="flex justify-between items-center mb-2">
+              <h3 className="font-bold text-gray-800">{fotoAmpliada.nombre}</h3>
+              <button
+                type="button"
+                onClick={() => setFotoAmpliada(null)}
+                className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-1 rounded text-sm font-semibold"
+              >
+                Cerrar ✕
+              </button>
+            </div>
+            <img
+              src={fotoAmpliada.url}
+              alt={fotoAmpliada.nombre}
+              className="w-full max-h-[75vh] object-contain rounded"
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }
